@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>基金每日收益柱状图</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #d8dee8;
+      --red: #d93025;
+      --green: #16834a;
+      --blue: #2864c8;
+      --shadow: 0 14px 34px rgba(31, 41, 55, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    .app {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 34px;
+    }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(24px, 3vw, 34px);
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 999px;
+      padding: 8px 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    label {
+      display: grid;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    input {
+      width: 100%;
+      height: 42px;
+      border: 1px solid #cdd5df;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-size: 15px;
+      padding: 0 11px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(40, 100, 200, 0.14);
+    }
+
+    button {
+      height: 42px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--blue);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      padding: 0 18px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 13px 14px;
+      min-height: 82px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 23px;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    .chart-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+
+    .red {
+      color: var(--red);
+    }
+
+    .green {
+      color: var(--green);
+    }
+
+    .chart-stage {
+      position: relative;
+    }
+
+    .canvas-wrap {
+      height: min(58vh, 520px);
+      min-height: 320px;
+      border: 1px solid #edf0f5;
+      border-radius: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      background: linear-gradient(#fff, #fbfcfe);
+      scrollbar-width: thin;
+    }
+
+    .y-axis {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      z-index: 3;
+      width: 68px;
+      pointer-events: none;
+      background: linear-gradient(90deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.86) 72%, rgba(255,255,255,0) 100%);
+    }
+
+    .y-axis-label {
+      position: absolute;
+      right: 9px;
+      transform: translateY(-50%);
+      color: #557096;
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      transform: translate(-50%, calc(-100% - 12px));
+      background: rgba(17, 24, 39, 0.92);
+      color: #fff;
+      border-radius: 6px;
+      padding: 8px 10px;
+      min-width: 170px;
+      font-size: 12px;
+      line-height: 1.55;
+      opacity: 0;
+      transition: opacity 120ms ease;
+      z-index: 2;
+    }
+
+    .ratio-panel {
+      display: grid;
+      grid-template-columns: minmax(112px, 136px) 1fr;
+      gap: 14px;
+      align-items: center;
+      border-top: 1px solid #edf0f5;
+      margin-top: 14px;
+      padding-top: 14px;
+    }
+
+    .pie-wrap {
+      position: relative;
+      width: min(100%, 136px);
+      aspect-ratio: 1;
+    }
+
+    #ratioPie {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .pie-center {
+      position: absolute;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: var(--text);
+      pointer-events: none;
+    }
+
+    .pie-center strong {
+      display: block;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .pie-center span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .ratio-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .ratio-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      min-height: 66px;
+    }
+
+    .ratio-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .ratio-item strong {
+      display: block;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .status {
+      min-height: 22px;
+      margin: 12px 2px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .status.error {
+      color: #b42318;
+    }
+
+    @media (max-width: 860px) {
+      header {
+        display: block;
+      }
+
+      .badge {
+        display: inline-block;
+        margin-top: 12px;
+      }
+
+      .controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .controls button {
+        grid-column: span 2;
+      }
+
+      .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 540px) {
+      .app {
+        width: min(100% - 20px, 1180px);
+        padding-top: 18px;
+      }
+
+      .controls,
+      .summary {
+        grid-template-columns: 1fr;
+      }
+
+      .controls button {
+        grid-column: auto;
+      }
+
+      .canvas-wrap {
+        height: 390px;
+      }
+
+      .ratio-panel,
+      .ratio-stats {
+        grid-template-columns: 1fr;
+      }
+
+      .pie-wrap {
+        margin: 0 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>基金每日收益柱状图</h1>
+        <p class="subtitle">输入基金代码、买入日期和金额，查看从买入后每个交易日相对买入成本的收益变化。</p>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="收益计算输入">
+      <label>
+        基金代码
+        <input id="fundCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="例如 011730">
+      </label>
+      <label>
+        买入日期
+        <input id="buyDate" type="date">
+      </label>
+      <label>
+        买入金额（元）
+        <input id="amount" type="number" min="1" step="100" placeholder="请输入买入金额">
+      </label>
+      <label>
+        手续费率（%）
+        <input id="feeRate" type="number" min="0" step="0.01" value="0">
+      </label>
+      <button id="calcBtn">生成图表</button>
+    </section>
+
+    <section class="summary" aria-label="收益概览">
+      <div class="metric">
+        <span>买入确认净值</span>
+        <strong id="buyNav">--</strong>
+      </div>
+      <div class="metric">
+        <span>累计收益</span>
+        <strong id="latestProfit">--</strong>
+      </div>
+      <div class="metric">
+        <span>最新收益率</span>
+        <strong id="latestRate">--</strong>
+      </div>
+      <div class="metric">
+        <span>7日年化率</span>
+        <strong id="annualizedRate">--</strong>
+      </div>
+    </section>
+
+    <section class="chart-panel" aria-label="每日收益柱状图">
+      <div class="chart-head">
+        <div id="rangeText">等待生成图表</div>
+        <div class="legend">
+          <span><i class="dot" style="background:#d93025"></i>赚钱</span>
+          <span><i class="dot" style="background:#16834a"></i>亏损</span>
+        </div>
+      </div>
+      <div class="chart-stage">
+        <div class="y-axis" id="yAxis"></div>
+        <div class="canvas-wrap" id="chartScroller">
+          <canvas id="chart"></canvas>
+        </div>
+        <div class="tooltip" id="tooltip"></div>
+      </div>
+      <div class="ratio-panel" aria-label="赚钱亏损金额占比">
+        <div class="pie-wrap">
+          <canvas id="ratioPie"></canvas>
+          <div class="pie-center">
+            <strong id="winRateText">--</strong>
+            <span>收益占比</span>
+          </div>
+        </div>
+        <div class="ratio-stats">
+          <div class="ratio-item">
+            <span>赚钱天数</span>
+            <strong class="red" id="profitDays">--</strong>
+          </div>
+          <div class="ratio-item">
+            <span>亏损天数</span>
+            <strong class="green" id="lossDays">--</strong>
+          </div>
+          <div class="ratio-item">
+            <span>赚钱金额合计</span>
+            <strong class="red" id="profitSum">--</strong>
+          </div>
+          <div class="ratio-item">
+            <span>亏损金额合计</span>
+            <strong class="green" id="lossSum">--</strong>
+          </div>
+        </div>
+      </div>
+      <div class="status" id="status">数据来自公开净值接口，收益按“金额扣除申购费后按确认净值买入份额”估算，不含赎回费和分红再投。</div>
+    </section>
+  </main>
+
+  <script>
+    const els = {
+      fundCode: document.getElementById("fundCode"),
+      buyDate: document.getElementById("buyDate"),
+      amount: document.getElementById("amount"),
+      feeRate: document.getElementById("feeRate"),
+      button: document.getElementById("calcBtn"),
+      buyNav: document.getElementById("buyNav"),
+      latestProfit: document.getElementById("latestProfit"),
+      latestRate: document.getElementById("latestRate"),
+      annualizedRate: document.getElementById("annualizedRate"),
+      rangeText: document.getElementById("rangeText"),
+      status: document.getElementById("status"),
+      chartStage: document.querySelector(".chart-stage"),
+      chartScroller: document.getElementById("chartScroller"),
+      yAxis: document.getElementById("yAxis"),
+      canvas: document.getElementById("chart"),
+      tooltip: document.getElementById("tooltip"),
+      ratioPie: document.getElementById("ratioPie"),
+      winRateText: document.getElementById("winRateText"),
+      profitDays: document.getElementById("profitDays"),
+      lossDays: document.getElementById("lossDays"),
+      profitSum: document.getElementById("profitSum"),
+      lossSum: document.getElementById("lossSum")
+    };
+
+    let chartData = [];
+    let hoverIndex = -1;
+    let runTimer = 0;
+    let runSeq = 0;
+    let activeBuyDate = "";
+    let activeConfirmDate = "";
+    const DAYS_PER_VIEW = 20;
+
+    function formatDate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function setDefaultDate() {
+      const d = new Date();
+      d.setMonth(d.getMonth() - 1);
+      els.buyDate.value = formatDate(d);
+    }
+
+    function money(value) {
+      const abs = Math.abs(value);
+      const text = abs.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `${value < 0 ? "-" : ""}${text} 元`;
+    }
+
+    function pct(value) {
+      return `${value >= 0 ? "+" : ""}${(value * 100).toFixed(2)}%`;
+    }
+
+    function niceStep(rawStep) {
+      if (!Number.isFinite(rawStep) || rawStep <= 0) return 1;
+      const power = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const fraction = rawStep / power;
+      const niceFraction = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+      return niceFraction * power;
+    }
+
+    function makeScale(values, tickTarget = 7) {
+      const minValue = Math.min(...values, 0);
+      const maxValue = Math.max(...values, 0);
+      const rawRange = Math.max(maxValue - minValue, 1);
+      const step = Math.max(1, niceStep(rawRange / Math.max(2, tickTarget - 1)));
+      const min = Math.floor((minValue - rawRange * 0.08) / step) * step;
+      const max = Math.ceil((maxValue + rawRange * 0.08) / step) * step;
+      const ticks = [];
+      for (let value = min; value <= max + step * 0.5; value += step) {
+        ticks.push(Math.abs(value) < step / 1000 ? 0 : value);
+      }
+      return { min, max, ticks };
+    }
+
+    function renderYAxis(ticks, yFor) {
+      els.yAxis.innerHTML = "";
+      ticks.forEach(value => {
+        const label = document.createElement("div");
+        label.className = "y-axis-label";
+        label.style.top = `${yFor(value) / (window.devicePixelRatio || 1)}px`;
+        label.textContent = formatAxisMoney(value);
+        els.yAxis.appendChild(label);
+      });
+    }
+
+    function formatAxisMoney(value) {
+      const abs = Math.abs(value);
+      if (abs >= 10000) {
+        return `${(value / 10000).toFixed(abs >= 100000 ? 0 : 1)}万`;
+      }
+      if (abs >= 1000) {
+        return `${Math.round(value / 100) / 10}k`;
+      }
+      if (abs >= 10 || value === 0) {
+        return String(Math.round(value));
+      }
+      return value.toFixed(1);
+    }
+
+    function setStatus(text, isError = false) {
+      els.status.textContent = text;
+      els.status.classList.toggle("error", isError);
+    }
+
+    function fetchJsonp(url, callbackName) {
+      return new Promise((resolve, reject) => {
+        const name = `${callbackName}_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+        const script = document.createElement("script");
+        const timer = window.setTimeout(() => {
+          cleanup();
+          reject(new Error("数据接口响应超时"));
+        }, 12000);
+
+        function cleanup() {
+          window.clearTimeout(timer);
+          delete window[name];
+          script.remove();
+        }
+
+        window[name] = data => {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error("无法连接净值数据接口"));
+        };
+
+        script.src = url.replace("CALLBACK_NAME", name);
+        document.body.appendChild(script);
+      });
+    }
+
+    function loadScript(url) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        const timer = window.setTimeout(() => {
+          script.remove();
+          reject(new Error("数据接口响应超时"));
+        }, 12000);
+
+        script.onload = () => {
+          window.clearTimeout(timer);
+          script.remove();
+          resolve();
+        };
+        script.onerror = () => {
+          window.clearTimeout(timer);
+          script.remove();
+          reject(new Error("无法连接净值数据接口"));
+        };
+        script.src = url;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function loadFundData(code) {
+      if (location.protocol === "http:" && location.host) {
+        try {
+          const response = await fetch(`/api/fund?code=${encodeURIComponent(code)}`);
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || "净值数据获取失败");
+          }
+          if (!data.rows?.length) {
+            throw new Error("没有获取到净值数据，请检查基金代码");
+          }
+          return {
+            name: data.name ? `${code} · ${data.name}` : code,
+            rows: data.rows
+          };
+        } catch (localError) {
+          console.warn("本地净值代理失败，尝试页面直连接口", localError);
+        }
+      }
+
+      try {
+        delete window.fS_name;
+        delete window.Data_netWorthTrend;
+        await loadScript(`https://fund.eastmoney.com/pingzhongdata/${code}.js?v=${Date.now()}`);
+        const trend = window.Data_netWorthTrend || [];
+        if (!trend.length) {
+          throw new Error("净值走势为空");
+        }
+
+        return {
+          name: window.fS_name ? `${code} · ${window.fS_name}` : code,
+          rows: trend
+            .map(item => ({
+              date: formatDate(new Date(item.x)),
+              nav: Number(item.y),
+              dailyRate: Number(item.equityReturn || 0) / 100
+            }))
+            .filter(item => item.date && Number.isFinite(item.nav))
+        };
+      } catch (primaryError) {
+        return loadFundDataFallback(code);
+      }
+    }
+
+    async function loadFundDataFallback(code) {
+      const url = `https://api.fund.eastmoney.com/f10/lsjz?callback=CALLBACK_NAME&fundCode=${code}&pageIndex=1&pageSize=1000&startDate=&endDate=&_=0`;
+      const data = await fetchJsonp(url, "fundData");
+      const list = data?.Data?.LSJZList || [];
+      if (!list.length) {
+        throw new Error("没有获取到净值数据，请检查基金代码");
+      }
+      const rows = list
+        .map(item => ({
+          date: item.FSRQ,
+          nav: Number(item.DWJZ),
+          dailyRate: Number(String(item.JZZZL || "0").replace("%", "")) / 100
+        }))
+        .filter(item => item.date && Number.isFinite(item.nav))
+        .reverse();
+
+      return {
+        name: data?.Data?.FundType ? `${code} · ${data.Data.FundType}` : code,
+        rows
+      };
+    }
+
+    function calculate(rows, buyDate, amount, feeRate) {
+      const startIndex = rows.findIndex(row => row.date >= buyDate);
+      if (startIndex === -1) {
+        throw new Error("买入日期晚于当前最新净值日期");
+      }
+
+      const displayStart = startIndex;
+      const visibleRows = rows.slice(displayStart);
+      const buy = rows[startIndex];
+      activeBuyDate = buyDate;
+      activeConfirmDate = buy.date;
+      const netAmount = amount * (1 - feeRate / 100);
+      const shares = netAmount / buy.nav;
+
+      return visibleRows.map((row, index) => {
+        const actualIndex = displayStart + index;
+        const prev = actualIndex > 0 ? rows[actualIndex - 1] : row;
+        const value = shares * row.nav;
+        const profit = value - amount;
+        const dailyProfit = index === 0 ? profit : shares * (row.nav - prev.nav);
+        return {
+          ...row,
+          isBeforeBuy: actualIndex < startIndex,
+          value,
+          profit,
+          dailyProfit,
+          dailyRateForHolding: dailyProfit / amount,
+          rate: profit / amount,
+          buyNav: buy.nav
+        };
+      });
+    }
+
+    function resizeCanvas() {
+      const wrapRect = els.chartScroller.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const chartPadding = 90;
+      const markerWidth = activeBuyDate && activeBuyDate !== activeConfirmDate ? 84 : 0;
+      const dayWidth = Math.max(1, (wrapRect.width - chartPadding) / DAYS_PER_VIEW);
+      const cssWidth = chartData.length
+        ? Math.max(wrapRect.width, markerWidth + chartPadding + chartData.length * dayWidth)
+        : wrapRect.width;
+
+      els.canvas.style.width = `${cssWidth}px`;
+      els.canvas.width = Math.max(1, Math.round(cssWidth * dpr));
+      els.canvas.height = Math.max(1, Math.round(wrapRect.height * dpr));
+      drawChart();
+      drawRatioPie();
+    }
+
+    function drawChart() {
+      const canvas = els.canvas;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const dpr = window.devicePixelRatio || 1;
+      const markerExtra = activeBuyDate && activeBuyDate !== activeConfirmDate ? 84 * dpr : 0;
+      const pad = {
+        top: 28 * dpr,
+        right: 22 * dpr,
+        bottom: 78 * dpr,
+        left: 68 * dpr + markerExtra
+      };
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+
+      if (!chartData.length) {
+        els.yAxis.innerHTML = "";
+        ctx.fillStyle = "#6b7280";
+        ctx.font = `${14 * dpr}px Microsoft YaHei, Arial`;
+        ctx.textAlign = "center";
+        ctx.fillText("输入信息后生成图表", w / 2, h / 2);
+        return;
+      }
+
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+      const yScale = makeScale(chartData.map(d => d.dailyProfit));
+      const scale = plotH / Math.max(1, yScale.max - yScale.min);
+      const yFor = value => pad.top + (yScale.max - value) * scale;
+      const zeroY = yFor(0);
+      const slotW = plotW / chartData.length;
+      const barW = Math.max(8 * dpr, Math.min(28 * dpr, slotW * 0.56));
+
+      ctx.strokeStyle = "#e7ebf0";
+      ctx.lineWidth = 1 * dpr;
+
+      yScale.ticks.forEach(value => {
+        const y = yFor(value);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+      });
+      renderYAxis(yScale.ticks, yFor);
+
+      ctx.strokeStyle = "#9aa5b1";
+      ctx.beginPath();
+      ctx.moveTo(pad.left, zeroY);
+      ctx.lineTo(w - pad.right, zeroY);
+      ctx.stroke();
+
+      if (markerExtra) {
+        const markerX = 68 * dpr + markerExtra / 2;
+        ctx.save();
+        ctx.strokeStyle = "#2864c8";
+        ctx.fillStyle = "#2864c8";
+        ctx.setLineDash([4 * dpr, 4 * dpr]);
+        ctx.beginPath();
+        ctx.moveTo(markerX, pad.top);
+        ctx.lineTo(markerX, h - pad.bottom + 6 * dpr);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = `${11 * dpr}px Microsoft YaHei, Arial`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText("买入日", markerX, h - pad.bottom + 14 * dpr);
+        ctx.fillText(activeBuyDate.slice(5), markerX, h - pad.bottom + 30 * dpr);
+        ctx.restore();
+      }
+
+      chartData.forEach((d, i) => {
+        const centerX = pad.left + i * slotW + slotW / 2;
+        const x = centerX - barW / 2;
+        const y = yFor(d.dailyProfit);
+        const top = Math.min(y, zeroY);
+        const height = Math.max(1 * dpr, Math.abs(y - zeroY));
+        ctx.fillStyle = d.dailyProfit >= 0 ? "#d93025" : "#16834a";
+        ctx.globalAlpha = hoverIndex === -1 || hoverIndex === i ? 1 : 0.36;
+        ctx.fillRect(x, top, barW, height);
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = "#6b7280";
+      ctx.font = `${10 * dpr}px Microsoft YaHei, Arial`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      chartData.forEach((d, i) => {
+        const centerX = pad.left + i * slotW + slotW / 2;
+        const shortDate = d.date.slice(5);
+        ctx.save();
+        ctx.translate(centerX, h - pad.bottom + 16 * dpr);
+        ctx.rotate(-Math.PI / 4);
+        ctx.fillText(shortDate, 0, 0);
+        ctx.restore();
+      });
+
+      if (hoverIndex >= 0 && chartData[hoverIndex]) {
+        const x = pad.left + hoverIndex * slotW + slotW / 2;
+        ctx.strokeStyle = "#111827";
+        ctx.globalAlpha = 0.28;
+        ctx.beginPath();
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, h - pad.bottom);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function updateSummary(data) {
+      const first = data[0];
+      const last = data[data.length - 1];
+      els.buyNav.textContent = first.buyNav.toFixed(4);
+      els.latestProfit.textContent = money(last.profit);
+      els.latestProfit.className = last.profit >= 0 ? "red" : "green";
+      els.latestRate.textContent = pct(last.rate);
+      els.latestRate.className = last.rate >= 0 ? "red" : "green";
+      const annualized = calculateSevenDayAnnualized(data);
+      els.annualizedRate.textContent = annualized == null ? "--" : pct(annualized);
+      els.annualizedRate.className = annualized == null ? "" : annualized >= 0 ? "red" : "green";
+      els.rangeText.textContent = `买入日 ${activeBuyDate || first.date} · 确认日 ${first.date} · 最新确认日 ${last.date}`;
+      updateRatio(data);
+    }
+
+    function calculateSevenDayAnnualized(data) {
+      if (data.length < 2) return null;
+      const last = data[data.length - 1];
+      const lastTime = new Date(last.date).getTime();
+      const targetTime = lastTime - 7 * 24 * 60 * 60 * 1000;
+      let start = data[0];
+      for (const row of data) {
+        if (new Date(row.date).getTime() <= targetTime) {
+          start = row;
+        } else {
+          break;
+        }
+      }
+      const dayDiff = Math.max(1, Math.round((lastTime - new Date(start.date).getTime()) / (24 * 60 * 60 * 1000)));
+      if (!Number.isFinite(start.nav) || start.nav <= 0 || start.date === last.date) return null;
+      return Math.pow(last.nav / start.nav, 365 / dayDiff) - 1;
+    }
+
+    function updateRatio(data) {
+      const profitRows = data.filter(d => d.dailyProfit > 0);
+      const lossRows = data.filter(d => d.dailyProfit < 0);
+      const profitSum = profitRows.reduce((sum, d) => sum + d.dailyProfit, 0);
+      const lossSum = lossRows.reduce((sum, d) => sum + d.dailyProfit, 0);
+      const profitAbs = profitSum;
+      const lossAbs = Math.abs(lossSum);
+      const totalAmount = profitAbs + lossAbs;
+      const profitRate = totalAmount ? profitAbs / totalAmount : 0;
+
+      els.winRateText.textContent = totalAmount ? `${(profitRate * 100).toFixed(1)}%` : "--";
+      els.profitDays.textContent = `${profitRows.length} 天`;
+      els.lossDays.textContent = `${lossRows.length} 天`;
+      els.profitSum.textContent = money(profitSum);
+      els.lossSum.textContent = money(lossSum);
+      drawRatioPie({ profitAmount: profitAbs, lossAmount: lossAbs });
+    }
+
+    function resetRatio() {
+      els.winRateText.textContent = "--";
+      els.profitDays.textContent = "--";
+      els.lossDays.textContent = "--";
+      els.profitSum.textContent = "--";
+      els.lossSum.textContent = "--";
+      drawRatioPie({ profitAmount: 0, lossAmount: 0 });
+    }
+
+    function drawRatioPie(ratio = null) {
+      const canvas = els.ratioPie;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = Math.min(w, h) * 0.42;
+      const profitAmount = ratio?.profitAmount
+        ?? chartData.filter(d => d.dailyProfit > 0).reduce((sum, d) => sum + d.dailyProfit, 0);
+      const lossAmount = ratio?.lossAmount
+        ?? Math.abs(chartData.filter(d => d.dailyProfit < 0).reduce((sum, d) => sum + d.dailyProfit, 0));
+      const total = profitAmount + lossAmount;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineWidth = Math.max(18 * dpr, radius * 0.28);
+      ctx.lineCap = "round";
+
+      if (!total) {
+        ctx.strokeStyle = "#d8dee8";
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        return;
+      }
+
+      const start = -Math.PI / 2;
+      const profitAngle = Math.PI * 2 * (profitAmount / total);
+      ctx.strokeStyle = "#d93025";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, start, start + profitAngle);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#16834a";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, start + profitAngle, start + Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function hasRequiredInput() {
+      return /^\d{6}$/.test(els.fundCode.value.trim())
+        && Boolean(els.buyDate.value)
+        && Number(els.amount.value) > 0;
+    }
+
+    function resetChart(message = "请先输入基金代码、买入日期和买入金额。") {
+      chartData = [];
+      activeBuyDate = "";
+      activeConfirmDate = "";
+      hoverIndex = -1;
+      els.buyNav.textContent = "--";
+      els.latestProfit.textContent = "--";
+      els.latestProfit.className = "";
+      els.latestRate.textContent = "--";
+      els.latestRate.className = "";
+      els.annualizedRate.textContent = "--";
+      els.annualizedRate.className = "";
+      els.rangeText.textContent = "等待生成图表";
+      els.tooltip.style.opacity = 0;
+      resetRatio();
+      resizeCanvas();
+      setStatus(message);
+    }
+
+    async function run() {
+      const currentRun = ++runSeq;
+      const code = els.fundCode.value.trim();
+      const buyDate = els.buyDate.value;
+      const amount = Number(els.amount.value);
+      const feeRate = Number(els.feeRate.value || 0);
+
+      if (!/^\d{6}$/.test(code)) {
+        setStatus("请输入 6 位基金代码", true);
+        return;
+      }
+      if (!buyDate) {
+        setStatus("请选择买入日期", true);
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setStatus("请输入有效买入金额", true);
+        return;
+      }
+      if (!Number.isFinite(feeRate) || feeRate < 0 || feeRate >= 100) {
+        setStatus("请输入有效手续费率", true);
+        return;
+      }
+
+      if (!hasRequiredInput()) {
+        resetChart();
+        return;
+      }
+
+      els.button.disabled = true;
+      setStatus("正在获取净值数据...");
+      try {
+        const fund = await loadFundData(code);
+        if (currentRun !== runSeq) return;
+        chartData = calculate(fund.rows, buyDate, amount, feeRate);
+        hoverIndex = -1;
+        els.tooltip.style.opacity = 0;
+        updateSummary(chartData);
+        resizeCanvas();
+        requestAnimationFrame(() => {
+          els.chartScroller.scrollLeft = els.chartScroller.scrollWidth;
+          drawChart();
+        });
+        setStatus("");
+      } catch (error) {
+        if (currentRun !== runSeq) return;
+        setStatus(error.message || "生成失败", true);
+      } finally {
+        if (currentRun === runSeq) {
+          els.button.disabled = false;
+        }
+      }
+    }
+
+    function scheduleRun() {
+      window.clearTimeout(runTimer);
+      if (!hasRequiredInput()) {
+        resetChart();
+        return;
+      }
+      runTimer = window.setTimeout(run, 250);
+    }
+
+    els.canvas.addEventListener("mousemove", event => {
+      if (!chartData.length) return;
+      const rect = els.canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const markerExtra = activeBuyDate && activeBuyDate !== activeConfirmDate ? 84 : 0;
+      const padLeft = 68 + markerExtra;
+      const padRight = 22;
+      const plotW = rect.width - padLeft - padRight;
+      const slotW = plotW / chartData.length;
+      const index = Math.floor((x - padLeft) / slotW);
+
+      if (index < 0 || index >= chartData.length) {
+        hoverIndex = -1;
+        els.tooltip.style.opacity = 0;
+        drawChart();
+        return;
+      }
+
+      hoverIndex = index;
+      const d = chartData[index];
+      const stageRect = els.chartStage.getBoundingClientRect();
+      const tooltipX = event.clientX - stageRect.left;
+      const tooltipY = event.clientY - stageRect.top;
+      els.tooltip.innerHTML = `
+        <strong>${d.date}</strong><br>
+        单位净值：${d.nav.toFixed(4)}<br>
+        ${d.isBeforeBuy ? "买入前参考<br>" : ""}
+        当天收益：<span style="color:${d.dailyProfit >= 0 ? "#ffb4ad" : "#89e2b0"}">${money(d.dailyProfit)}</span><br>
+        当天收益率：${pct(d.dailyRateForHolding)}<br>
+        ${d.isBeforeBuy ? "" : `累计收益：${money(d.profit)}`}
+      `;
+      els.tooltip.style.left = `${Math.min(Math.max(tooltipX, 90), stageRect.width - 90)}px`;
+      els.tooltip.style.top = `${tooltipY}px`;
+      els.tooltip.style.opacity = 1;
+      drawChart();
+    });
+
+    els.canvas.addEventListener("mouseleave", () => {
+      hoverIndex = -1;
+      els.tooltip.style.opacity = 0;
+      drawChart();
+    });
+
+    els.button.addEventListener("click", run);
+    window.addEventListener("resize", resizeCanvas);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", resizeCanvas);
+    }
+    if (window.ResizeObserver) {
+      new ResizeObserver(resizeCanvas).observe(els.chartScroller);
+    }
+    resetChart();
+  </script>
+</body>
+</html>
